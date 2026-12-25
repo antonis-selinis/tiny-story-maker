@@ -10,11 +10,13 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -23,6 +25,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -34,6 +37,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int PICK = 1;
 
+    private static long lastStop;
     private WebView web;
     private ValueCallback<Uri[]> picking;
 
@@ -87,6 +91,20 @@ public class MainActivity extends Activity {
             }
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null,
                     new ByteArrayInputStream(new byte[0]));
+        }
+
+        /** If Android stops the page, open it again; the project is saved. Twice in a minute means give up. */
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            long now = SystemClock.elapsedRealtime();
+            if (lastStop != 0 && now - lastStop < 60_000) {
+                Toast.makeText(MainActivity.this, R.string.page_stopped, Toast.LENGTH_LONG).show();
+                finish();
+            } else {
+                recreate();
+            }
+            lastStop = now;
+            return true;
         }
 
         @Override

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="page_stopped">The page keeps stopping. Update Android System WebView in the Play Store, then try again.</string>
     <color name="ground">#FFD43B</color>
     <color name="icon_ground">#FFD43B</color>
     <bool name="light_bars">true</bool>
@@ -7,6 +8,7 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowBackground">@color/ground</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:statusBarColor">@color/ground</item>
         <item name="android:navigationBarColor">@color/ground</item>
         <item name="android:windowLightStatusBar">@bool/light_bars</item>

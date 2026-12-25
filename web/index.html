@@ -5,8 +5,9 @@
 <meta name="claude:search" content="A video maker for short vertical clips in the tiny character style: a small cutout on a plain background, with text that fades in word by word. Add pictures, type lines, choose when each picture appears, preview, and export an MP4 for TikTok, Reels or Shorts. Runs in the browser with no AI. Yellow page with a phone-shaped preview.">
 <link rel="stylesheet" href="fonts.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffd43b,#33253a);--card:light-dark(#fffdf6,#46354e);--ink:light-dark(#2a1a12,#fff3dc);--soft:light-dark(#6b5445,#d9c5d4);--line:light-dark(#d9c9ae,#76617f);--hot:light-dark(#d5301f,#ff8a70);--on:light-dark(#fff,#33160f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#ffd43b;--card:#fffdf6;--ink:#2a1a12;--soft:#6b5445;--line:#d9c9ae;--hot:#d5301f;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#33253a;--card:#46354e;--ink:#fff3dc;--soft:#d9c5d4;--line:#76617f;--hot:#ff8a70;--on:#33160f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#33253a;--card:#46354e;--ink:#fff3dc;--soft:#d9c5d4;--line:#76617f;--hot:#ff8a70;--on:#33160f}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:800 16px/1.45 Rounded,ui-rounded,system-ui,sans-serif;overflow-x:clip}
 button,select,input{font:inherit;color:inherit}
