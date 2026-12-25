@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiny story maker</title>
+<meta name="claude:search" content="A video maker for short vertical clips in the tiny character style: a small cutout on a plain background, with text that fades in word by word. Add pictures, type lines, choose when each picture appears, preview, and export an MP4 for TikTok, Reels or Shorts. Runs in the browser with no AI. Yellow page with a phone-shaped preview.">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd43b,#33253a);--card:light-dark(#fffdf6,#46354e);--ink:light-dark(#2a1a12,#fff3dc);--soft:light-dark(#6b5445,#d9c5d4);--line:light-dark(#d9c9ae,#76617f);--hot:light-dark(#d5301f,#ff8a70);--on:light-dark(#fff,#33160f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:800 16px/1.45 Rounded,ui-rounded,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button,.file{min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:22px;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.main{background:var(--hot);border-color:var(--hot);color:var(--on)}
+:disabled{opacity:.45;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+input[type=text],select{height:44px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);width:100%}
+input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}
+input[type=color]{width:64px;height:44px;padding:4px;border:2px solid var(--line);border-radius:12px;background:var(--card)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--hot)}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header,main{max-width:1120px;margin:auto;padding-inline:16px}
+header{padding-block:18px 10px}h1{font-size:32px;line-height:1.05;margin:0}
+main{display:grid;gap:16px;padding-bottom:48px}
+#stage{position:sticky;top:0;z-index:2;background:var(--bg);padding-block:8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:end}
+#cv{height:min(44vh,420px);aspect-ratio:9/16;border-radius:16px;display:block;touch-action:none;cursor:grab;background:#fdfbff}
+#ctl{display:grid;gap:8px}#ctl p{margin:0;font-size:14px;color:var(--soft)}
+@media(min-width:820px){main{grid-template-columns:auto minmax(0,1fr);gap:40px;align-items:start}#stage{display:block;top:12px}#cv{height:min(74vh,680px)}#ctl{margin-top:12px;grid-template-columns:1fr 1fr}#ctl p,#ctl input{grid-column:1/-1}}
+</style>
+<header><h1>Tiny story maker</h1></header>
+<main>
+<section id="stage" aria-label="Preview"><canvas id="cv" width="540" height="960" aria-label="Video preview. Drag a picture to move it."></canvas>
+<div id="ctl"><p id="time">0.0 s</p><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the video"><button id="play" class="main">Play</button><button id="undo" disabled>Undo</button><p>Drag a picture or the text in the preview to move it.</p></div></section>
+<style>
+#panel{display:grid;gap:30px}h2{font-size:22px;line-height:1.1;margin:0 0 10px}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 88px 44px;gap:8px;margin-bottom:8px}
+.x{padding:0;width:44px}
+.pic{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;background:var(--card);border-radius:18px;padding:12px;margin-bottom:10px;border:3px solid transparent}
+.pic.on{border-color:var(--hot)}.pic canvas{width:72px;height:72px;object-fit:contain;border-radius:10px;background:#fdfbff}
+.pic .f{display:grid;gap:8px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{font-size:15px}label.r{display:grid;gap:2px}label.c{display:flex;gap:10px;align-items:center;min-height:44px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0;max-width:60ch}
+#bar{height:14px;border-radius:7px;background:var(--card);overflow:hidden;margin-top:12px}#bar i{display:block;height:100%;width:0;background:var(--hot)}
+#out video{height:360px;max-width:100%;border-radius:16px;display:block;margin:14px 0}
+</style>
+<div id="panel">
+<section><h2>Text</h2><div id="lines"></div><button id="addline">Add a line</button><p class="note">The seconds are how long a line stays once all its words are in. An empty line is a pause.</p></section>
+<section><h2>Pictures</h2><div id="pics"></div><div class="row"><label class="file">Add pictures<input type="file" id="addpic" accept="image/*" multiple></label></div><p class="note">Background removal works on photos with a plain background. For a busy one, cut the subject out in your phone's gallery first and add it as a PNG.</p></section>
+<section><h2>Look</h2><div class="two">
+<label class="r">Text size<input type="range" id="size" min="24" max="80"></label>
+<label class="r">Seconds between words<input type="range" id="step" min="0.1" max="0.8" step="0.02"></label>
+<label class="c"><input type="color" id="bg">Background</label><label class="c"><input type="color" id="fg">Text colour</label>
+<label class="r">Your name in the corner<input type="text" id="sig" maxlength="40" placeholder="@yourname"></label></div></section>
+<section><h2>Sound</h2><div class="row"><select id="snd" style="width:auto"><option value="tune">Soft built-in tune</option><option value="file">My own music</option><option value="none">No sound</option></select><label class="file" id="mus">Choose a file<input type="file" id="music" accept="audio/*"></label><span id="mname"></span></div></section>
+<section><h2>Make the video</h2><button id="go" class="main">Export MP4</button><div id="bar" hidden><i></i></div><p class="note" id="msg" role="status">1080 × 1920, 30 frames a second. Everything is made on your device and nothing is uploaded.</p><div id="out"></div>
+<div class="row" style="margin-top:22px"><button id="reset">Start a new video</button></div></section>
+</div></main>
+<script src="mp4-muxer.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
+const FONT='800 1px Rounded, ui-rounded, system-ui, sans-serif';
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+
+/* ---- project ---- */
+const src={};      // key -> original picture (canvas)
+const cut={};      // key -> {sig, canvas} with the background removed
+let music=null,musicBlob=null;   // decoded AudioBuffer, original file
+const blank=()=>({lines:[{t:'',h:1.5}],pics:[],size:44,step:.3,bg:'#fdfbff',fg:'#111111',sig:'',ty:.33,snd:'tune',mname:''});
+let S=blank(),sel=null,T=0,playing=false,past=[],last='';
+
+/* ---- sample drawing: a duckling and a present ---- */
+function art(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return c}
+const ell=(g,x,y,a,b,c,r=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()};
+const duck=()=>art(420,400,g=>{
+  ell(g,170,372,26,12,'#e8862a');ell(g,250,372,26,12,'#e8862a');
+  ell(g,200,268,150,104,'#f4c53a');ell(g,196,254,140,92,'#ffdc5e');
+  g.fillStyle='#f4c53a';g.beginPath();g.moveTo(66,250);g.quadraticCurveTo(14,226,18,178);g.quadraticCurveTo(64,190,110,214);g.fill();
+  ell(g,276,130,94,92,'#ffdc5e');ell(g,180,268,70,44,'#efb92e',.25);ell(g,176,258,66,38,'#f9cd48',.25);
+  ell(g,372,142,40,16,'#e8862a',.08);ell(g,366,134,36,12,'#f79a3c',.08);
+  ell(g,304,112,12,14,'#2a1a12');ell(g,308,107,4,4,'#fff');ell(g,280,152,17,10,'#ffb98a');
+  g.strokeStyle='#f4c53a';g.lineWidth=9;g.lineCap='round';g.beginPath();g.moveTo(266,42);g.quadraticCurveTo(250,18,268,8);g.moveTo(280,40);g.quadraticCurveTo(290,20,304,20);g.stroke()});
+const gift=()=>art(640,520,g=>{
+  const box=(x,y,w,h,a,b,r)=>{g.fillStyle=a;g.fillRect(x,y,w,h);g.fillStyle=b;g.fillRect(x+w*.72,y,w*.28,h);g.fillRect(x,y,w,h*.05);g.fillStyle=r;g.fillRect(x+w*.42,y,w*.13,h);
+    g.strokeStyle=r;g.lineWidth=15;g.beginPath();g.ellipse(x+w*.38,y-20,36,17,.5,0,7);g.stroke();g.beginPath();g.ellipse(x+w*.6,y-20,36,17,-.5,0,7);g.stroke()};
+  box(190,60,260,230,'#d9604c','#bd4a38','#fff1d6');box(20,280,290,230,'#5b8f7b','#477463','#ffd98a');box(330,270,290,240,'#e9b65a','#cf9a3e','#a23b2c')});
+function sample(){
+  src.duck=duck();src.gift=gift();
+  S={...blank(),lines:[{t:'this is pip',h:1.2},{t:'pip got you something..',h:1.3},{t:'ta-da',h:1.4},{t:'they were very heavy so please act surprised',h:2}],
+   pics:[{k:'gift',x:.5,y:.565,w:.56,at:3,rm:0,tol:30},{k:'duck',x:.5,y:.425,w:.2,at:0,rm:0,tol:30}]};
+}
+
+/* ---- background removal: flood fill from the edges ---- */
+function border(d,w,h){const p=[],s=Math.max(1,(w+h)>>8);for(let x=0;x<w;x+=s)p.push(x,(h-1)*w+x);for(let y=0;y<h;y+=s)p.push(y*w,y*w+w-1);
+  const m=[0,1,2,3].map(c=>p.map(i=>d[i*4+c]).sort((a,b)=>a-b)[p.length>>1]);
+  const near=p.filter(i=>Math.hypot(d[i*4]-m[0],d[i*4+1]-m[1],d[i*4+2]-m[2])<40).length/p.length;return{m,near}}
+function plain(c){const w=c.width,h=c.height,b=border(c.getContext('2d').getImageData(0,0,w,h).data,w,h);return b.m[3]>200&&b.near>.8}
+function cutout(p){
+  const s=src[p.k];if(!s)return null;if(!p.rm)return s;
+  const sig=String(p.tol);if(cut[p.k]?.sig===sig)return cut[p.k].c;
+  const w=s.width,h=s.height,im=s.getContext('2d').getImageData(0,0,w,h),d=im.data,{m}=border(d,w,h),N=w*h,gone=new Uint8Array(N),st=new Int32Array(N);let n=0;
+  const t2=(p.tol*2.2)**2,test=i=>{if(gone[i])return;const o=i*4,a=d[o]-m[0],b=d[o+1]-m[1],c=d[o+2]-m[2];if(d[o+3]<20||a*a+b*b+c*c<t2){gone[i]=1;st[n++]=i}};
+  for(let x=0;x<w;x++){test(x);test(N-1-x)}for(let y=0;y<h;y++){test(y*w);test(y*w+w-1)}
+  while(n){const i=st[--n],x=i%w;if(x)test(i-1);if(x<w-1)test(i+1);if(i>=w)test(i-w);if(i<N-w)test(i+w)}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(gone[i]){d[i*4+3]=0;continue}
+    let q=0;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=x+u,Y=y+v;if(X>=0&&Y>=0&&X<w&&Y<h&&gone[Y*w+X])q++}
+    if(q)d[i*4+3]*=Math.max(0,1-q/6)}
+  const c=art(w,h,g=>g.putImageData(im,0,0));cut[p.k]={sig,c};return c}
+
+/* ---- timing: everything follows from the lines ---- */
+const FADE=.45;
+function plan(){let t=.9;const L=S.lines.map(l=>{const n=l.t.trim()?l.t.trim().split(/\s+/).length:0,a=t,full=a+(n?(n-1)*S.step+FADE:0),out=full+ +l.h;t=out+.4;return{a,out}});
+  const end=L.length?L[L.length-1].out:2;return{L,end,D:end+2.2}}
+// The first picture on screen stays longest, like a small goodbye.
+const hero=()=>{for(let i=S.pics.length-1;i>=0;i--)if(!S.pics[i].at)return S.pics[i];return null};
+function picA(p,t,P){const a=p.at?(P.L[Math.min(p.at,P.L.length)-1]?.a??0):.15,e=p===hero()?P.end+1.1:P.end;return ease((t-a)/.7)*(1-ease((t-e)/.7))}
+
+function wrap(g,text,max){const ws=text.trim().split(/\s+/),sp=g.measureText(' ').width,rows=[[]];let w=0;
+  for(const s of ws){const q=g.measureText(s).width;if(w&&w+sp+q>max){rows.push([]);w=0}rows[rows.length-1].push({s,x:w?w+sp:0});w=w?w+sp+q:q;rows[rows.length-1].w=w}return rows}
+function draw(g,W,H,t,P,edit){
+  g.globalAlpha=1;g.fillStyle=S.bg;g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';
+  for(const p of S.pics){const a=picA(p,t,P),c=cutout(p);if(!c||a<=0)continue;const w=p.w*W,h=w*c.height/c.width;g.globalAlpha=a;g.drawImage(c,p.x*W-w/2,p.y*H-h/2,w,h);
+    if(edit&&p.k===sel){g.globalAlpha=1;g.strokeStyle='#d5301f';g.lineWidth=2;g.setLineDash([7,6]);g.strokeRect(p.x*W-w/2,p.y*H-h/2,w,h);g.setLineDash([])}}
+  const fs=S.size/1080*W;g.font=FONT.replace('1px',fs+'px');g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle=S.fg;
+  S.lines.forEach((l,i)=>{const {a,out}=P.L[i];if(t<a||t>out+.4||!l.t.trim())return;const o=1-ease((t-out)/.35),rows=wrap(g,l.t,W*.82);let n=0;
+    rows.forEach((r,j)=>r.forEach(q=>{g.globalAlpha=ease((t-a-n++*S.step)/FADE)*o;g.fillText(q.s,(W-r.w)/2+q.x,S.ty*H-(rows.length-1-j)*fs*1.4)}))});
+  if(S.sig){g.globalAlpha=.75*ease((t-.5)/.7)*(1-ease((t-P.end)/.7));g.font=FONT.replace('1px',26/1080*W+'px');g.textAlign='right';g.fillText(S.sig,W*.93,H*.74)}
+  g.globalAlpha=1}
+function show(){const P=plan();T=clamp(T,0,P.D);draw(cx,540,960,T,P,!playing);$('seek').value=T/P.D*1000;$('time').textContent=T.toFixed(1)+' s of '+P.D.toFixed(1)+' s'}
+
+/* ---- sound ---- */
+async function sound(D){
+  if(S.snd==='none'||(S.snd==='file'&&!music))return null;
+  const O=window.OfflineAudioContext||window.webkitOfflineAudioContext,o=new O(2,Math.ceil(D*48000),48000),m=o.createGain();m.connect(o.destination);
+  m.gain.setValueAtTime(S.snd==='file'?.9:.8,0);m.gain.setValueAtTime(S.snd==='file'?.9:.8,Math.max(0,D-1.8));m.gain.linearRampToValueAtTime(0,D-.05);
+  if(S.snd==='file'){const s=o.createBufferSource();s.buffer=music;s.loop=true;s.connect(m);s.start()}
+  else{const chord=[[60,64,67,72],[57,60,64,69],[53,57,60,65],[55,59,62,67]],top=[79,76,72,74,76,72,69,72,77,76,72,69,74,71,67,74];
+    const hit=(n,t,v,len)=>[[1,1],[2,.28],[4,.07]].forEach(([k,q])=>{const s=o.createOscillator(),g=o.createGain();s.frequency.value=440*2**((n-69)/12)*k;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*q,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len/Math.sqrt(k));s.connect(g).connect(m);s.start(t);s.stop(t+len)});
+    for(let i=0,t=.2;t<D-1.2;i++,t+=.36){const b=(i>>3)%4;hit(chord[b][[0,2,3,1,2,0,3,2][i%8]],t,.13,1.6);if(i%2===0)hit(top[(i>>1)%16],t,.17,2)}}
+  return o.startRendering()}
+let ac=null,node=null,t0=0,run=0;
+function stop(){playing=false;run++;try{node?.stop()}catch{}node=null;$('play').textContent='Play';show()}
+async function play(){
+  const P=plan(),me=++run;if(T>P.D-.1)T=0;playing=true;$('play').textContent='Pause';
+  ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});
+  const b=await sound(P.D).catch(()=>null);if(me!==run)return;
+  if(b){node=ac.createBufferSource();node.buffer=b;node.connect(ac.destination);node.start(0,T)}
+  t0=performance.now()-T*1000;
+  const tick=()=>{if(me!==run)return;T=(performance.now()-t0)/1000;if(T>=P.D){T=0;stop();return}show();requestAnimationFrame(tick)};tick()}
+
+/* ---- save, undo ---- */
+const open=()=>new Promise((y,n)=>{const r=indexedDB.open('tiny-story',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+const store=async(mode,f)=>{const d=await open();return new Promise((y,n)=>{const x=d.transaction('s',mode),r=f(x.objectStore('s'));x.oncomplete=()=>{d.close();y(r?.result)};x.onerror=x.onabort=()=>{d.close();n(x.error)}})};
+const put=(k,v)=>store('readwrite',s=>s.put(v,k)).catch(()=>{}),get=k=>store('readonly',s=>s.get(k));
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
+let tm;
+function changed(now){show();clearTimeout(tm);const f=()=>{const j=JSON.stringify(S);if(j===last)return;if(last)past.push(last);if(past.length>60)past.shift();last=j;$('undo').disabled=!past.length;put('project',j)};now?f():tm=setTimeout(f,450)}
+function flush(){clearTimeout(tm);changed(true)}
+
+/* ---- panel ---- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function ui(){
+  $('lines').innerHTML=S.lines.map((l,i)=>`<div class="ln"><input type="text" id="l${i}" data-l="${i}" aria-label="Line ${i+1}" placeholder="Line ${i+1}" maxlength="160" value="${esc(l.t)}"><select id="h${i}" data-h="${i}" aria-label="Seconds line ${i+1} stays">${[.5,1,1.2,1.3,1.4,1.5,2,2.5,3,4,5].filter(v=>[.5,1,1.5,2,2.5,3,4,5].includes(v)||v===+l.h).map(v=>`<option value="${v}"${v===+l.h?' selected':''}>${v} s</option>`).join('')}</select><button class="x" id="d${i}" data-d="${i}" aria-label="Delete line ${i+1}"${S.lines.length<2?' disabled':''}>✕</button></div>`).join('');
+  $('pics').innerHTML=S.pics.length?[...S.pics].reverse().map(p=>{const i=S.pics.indexOf(p);return`<div class="pic${p.k===sel?' on':''}" data-p="${i}"><canvas width="144" height="144"></canvas><div class="f"><label class="r">Appears<select id="a${i}" data-a>${['From the start',...S.lines.map((l,j)=>'With line '+(j+1)+(l.t.trim()?': '+l.t.trim().slice(0,24):''))].map((n,j)=>`<option value="${j}"${j===p.at?' selected':''}>${esc(n)}</option>`).join('')}</select></label><label class="r">Size<input type="range" id="w${i}" data-w min="5" max="120" value="${p.w*100}"></label><label class="c"><input type="checkbox" id="r${i}" data-r${p.rm?' checked':''}>Remove plain background</label>${p.rm?`<label class="r">How much to remove<input type="range" id="t${i}" data-t min="3" max="70" value="${p.tol}"></label>`:''}<div class="row"><button data-front${i===S.pics.length-1?' disabled':''}>Bring to front</button><button data-del>Delete</button></div></div></div>`}).join(''):'<p class="note" style="margin-bottom:10px">No pictures yet. Add the little star of the story.</p>';
+  thumbs();
+  for(const k of['size','step','bg','fg','sig','snd'])$(k).value=S[k];
+  $('mus').hidden=$('mname').hidden=S.snd!=='file';$('mus').style.display=S.snd==='file'?'':'none';$('mname').textContent=S.mname;show()}
+function thumbs(){document.querySelectorAll('.pic').forEach(e=>{const c=cutout(S.pics[e.dataset.p]),t=e.querySelector('canvas'),g=t.getContext('2d');g.clearRect(0,0,144,144);if(c){const s=136/Math.max(c.width,c.height);g.drawImage(c,72-c.width*s/2,72-c.height*s/2,c.width*s,c.height*s)}})}
+function pick(k,jump){sel=k;document.querySelectorAll('.pic').forEach(e=>e.classList.toggle('on',S.pics[e.dataset.p]?.k===k));const p=S.pics.find(q=>q.k===k),P=plan();if(p&&jump&&picA(p,T,P)<.9){if(playing)stop();T=(p.at?P.L[Math.min(p.at,P.L.length)-1].a:.15)+.9}show()}
+
+$('lines').addEventListener('input',e=>{const d=e.target.dataset;if(d.l){const l=S.lines[d.l];l.t=e.target.value;if(playing)stop();const P=plan();T=P.L[d.l].out-.05}if(d.h)S.lines[d.h].h=+e.target.value;changed()});
+$('lines').addEventListener('change',e=>{if(e.target.dataset.l){const y=document.activeElement?.id;document.querySelectorAll('[data-a]').forEach(s=>S.lines.forEach((l,j)=>{s.options[j+1].textContent='With line '+(j+1)+(l.t.trim()?': '+l.t.trim().slice(0,24):'')}))}});
+$('lines').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.l)addLine(+e.target.dataset.l+1)});
+$('lines').addEventListener('click',e=>{const i=e.target.dataset.d;if(i===undefined)return;flush();S.lines.splice(i,1);for(const p of S.pics)if(p.at>+i+1||p.at>S.lines.length)p.at--;ui();changed(true)});
+function addLine(i){flush();S.lines.splice(i,0,{t:'',h:1.5});for(const p of S.pics)if(p.at>i)p.at++;ui();changed(true);$('l'+i).focus()}
+$('addline').onclick=()=>addLine(S.lines.length);
+$('pics').addEventListener('input',e=>{const p=S.pics[e.target.closest('.pic').dataset.p],d=e.target.dataset;pick(p.k,true);
+  if('w' in d)p.w=e.target.value/100;if('t' in d){p.tol=+e.target.value;thumbs()}if('a' in d){p.at=+e.target.value;pick(p.k,true)}if('r' in d){p.rm=+e.target.checked;ui()}changed()});
+$('pics').addEventListener('click',e=>{const c=e.target.closest('.pic');if(!c)return;const i=+c.dataset.p,p=S.pics[i],d=e.target.dataset;
+  if('del' in d){flush();S.pics.splice(i,1);sel=null;ui();changed(true)}else if('front' in d){flush();S.pics.push(S.pics.splice(i,1)[0]);ui();changed(true)}else pick(p.k,true)});
+$('addpic').onchange=async e=>{const fs=[...e.target.files];e.target.value='';flush();for(const f of fs){try{
+  const b=await createImageBitmap(f),s=Math.min(1,1200/Math.max(b.width,b.height)),c=art(Math.max(1,b.width*s|0),Math.max(1,b.height*s|0),g=>g.drawImage(b,0,0,g.canvas.width,g.canvas.height)),k='p'+Date.now()+Math.random().toString(36).slice(2,6);
+  src[k]=c;put(k,await toBlob(c));const first=!S.pics.length;S.pics.push({k,x:.5,y:first?.43:.55,w:first?.24:.45,at:0,rm:+plain(c),tol:14});ui();pick(k,true);changed(true)}catch{$('msg').textContent='Could not open '+f.name+'. Try a JPG or PNG.'}}};
+for(const k of['size','step','bg','fg','sig'])$(k).addEventListener('input',e=>{S[k]=k==='size'||k==='step'?+e.target.value:e.target.value;changed()});
+$('snd').onchange=e=>{S.snd=e.target.value;if(playing)stop();ui();changed(true)};
+async function loadMusic(b){ac??=new (window.AudioContext||window.webkitAudioContext)();music=await ac.decodeAudioData(await b.arrayBuffer());musicBlob=b}
+$('music').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(playing)stop();try{await loadMusic(f);S.mname=f.name;put('music',f);ui();changed(true)}catch{$('mname').textContent='Could not read that file. Try an MP3.'}};
+$('play').onclick=()=>playing?stop():play();
+$('seek').oninput=e=>{if(playing)stop();T=e.target.value/1000*plan().D;show()};
+$('undo').onclick=()=>{flush();if(!past.length)return;S=JSON.parse(past.pop());last=JSON.stringify(S);$('undo').disabled=!past.length;put('project',last);ui()};
+let sure=0;$('reset').onclick=e=>{if(!sure){sure=1;e.target.textContent='Tap again to clear everything';setTimeout(()=>{sure=0;e.target.textContent='Start a new video'},3000);return}sure=0;e.target.textContent='Start a new video';if(playing)stop();flush();S=blank();sel=null;T=0;ui();changed(true)};
+
+/* ---- drag in the preview ---- */
+let drag=null;const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+cv.onpointerdown=e=>{if(playing)stop();const[x,y]=at(e),P=plan();drag=null;
+  for(let i=S.pics.length-1;i>=0;i--){const p=S.pics[i],c=cutout(p);if(!c||picA(p,T,P)<.2)continue;const h=p.w*540*c.height/c.width/960;if(Math.abs(x-p.x)<Math.max(p.w/2,.06)&&Math.abs(y-p.y)<Math.max(h/2,.035)){drag={p,dx:p.x-x,dy:p.y-y};break}}
+  if(!drag&&Math.abs(y-S.ty+.01)<.05)drag={dy:S.ty-y};
+  pick(drag?.p?.k??null);if(drag){flush();cv.setPointerCapture(e.pointerId)}};
+cv.onpointermove=e=>{if(!drag)return;const[x,y]=at(e);if(drag.p){let X=x+drag.dx;if(Math.abs(X-.5)<.012)X=.5;drag.p.x=clamp(X,0,1);drag.p.y=clamp(y+drag.dy,0,1)}else S.ty=clamp(y+drag.dy,.06,.95);show()};
+cv.onpointerup=cv.onpointercancel=()=>{if(drag){drag=null;changed(true)}};
+
+/* ---- export ---- */
+let busy=false,url=null;
+const app=window.AndroidApp;   // only inside the Android app
+async function exportMp4(sizes=[[1080,1920],[720,1280]]){
+  if(!window.VideoEncoder)throw Error(app?'Update "Android System WebView" in the Play Store, then try again.':'This browser cannot make MP4 files. Open the page in an up-to-date Chrome, Edge or Safari.');
+  const P=plan(),fps=30,frames=Math.round(P.D*fps);let vc=null;
+  for(const[w,h]of sizes){for(const codec of['avc1.640028','avc1.4d0028','avc1.42e028']){const c={codec,width:w,height:h,bitrate:w>1000?6e6:3.5e6,framerate:fps};try{if((await VideoEncoder.isConfigSupported(c)).supported){vc=c;break}}catch{}}if(vc)break}
+  if(!vc)throw Error('This device has no H.264 encoder the browser can use. Try Chrome on another device.');
+  const buf=await sound(P.D);let au=null;
+  if(buf&&window.AudioEncoder)for(const[codec,name]of[['mp4a.40.2','aac'],['opus','opus']]){const c={codec,sampleRate:48000,numberOfChannels:2,bitrate:128000};try{if((await AudioEncoder.isConfigSupported(c)).supported){au={c,name};break}}catch{}}
+  const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:vc.width,height:vc.height,frameRate:fps},...(au?{audio:{codec:au.name,numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory'});
+  let err=null;const bad=e=>{err=e};
+  const v=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:bad});v.configure(vc);
+  const c=document.createElement('canvas');c.width=vc.width;c.height=vc.height;const g=c.getContext('2d',{alpha:false});
+  for(let i=0;i<frames;i++){if(err)throw err;draw(g,c.width,c.height,i/fps,P,false);const f=new VideoFrame(c,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});v.encode(f,{keyFrame:i%60===0});f.close();
+    while(v.encodeQueueSize>4&&!err)await new Promise(r=>setTimeout(r,4));
+    if(i%6===0){$('bar').firstChild.style.width=i/frames*100+'%';await new Promise(r=>setTimeout(r))}}
+  await v.flush();v.close();
+  if(au){const a=new AudioEncoder({output:(k,m)=>mux.addAudioChunk(k,m),error:bad});a.configure(au.c);const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
+    for(let i=0;i<buf.length;i+=4800){const n=Math.min(4800,buf.length-i),d=new Float32Array(n*2);d.set(L.subarray(i,i+n));d.set(R.subarray(i,i+n),n);const q=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(i/48000*1e6),data:d});a.encode(q);q.close()}
+    await a.flush();a.close()}
+  if(err)throw err;mux.finalize();
+  return{blob:new Blob([mux.target.buffer],{type:'video/mp4'}),w:vc.width,h:vc.height,note:!buf?'':au?(au.name==='opus'?' The sound is in Opus format, which some apps do not play.':''):' This browser could not add the sound.'}}
+async function appSave(blob,name){   // hand the file to the app in pieces
+  if(!app.begin(name))throw Error('begin');const n=393216;
+  for(let i=0;i<blob.size;i+=n){const u=new Uint8Array(await blob.slice(i,i+n).arrayBuffer());let s='';for(let j=0;j<u.length;j+=8192)s+=String.fromCharCode(...u.subarray(j,j+8192));if(!app.chunk(btoa(s)))throw Error('write')}
+  if(!app.end())throw Error('end')}
+const framed=(()=>{try{return self!==top}catch{return true}})();
+$('go').onclick=async()=>{if(busy)return;if(playing)stop();busy=true;$('go').disabled=true;$('bar').hidden=false;$('out').textContent='';$('msg').textContent='Making the video. Keep this page open.';
+  app?.awake(true);
+  // Some phones accept 1080p and then fail part-way, so try once more at 720p.
+  try{const r=await exportMp4().catch(e=>{if(!window.VideoEncoder)throw e;return exportMp4([[720,1280]])});if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(r.blob);
+    const v=document.createElement('video');v.src=url;v.controls=true;v.playsInline=true;const b=document.createElement('button');b.className='main';b.textContent='Save video';$('out').append(v,b);
+    $('msg').textContent=`Done: ${r.w} × ${r.h}, ${(r.blob.size/1e6).toFixed(1)} MB.`+r.note;
+    b.onclick=async()=>{const name='tiny-story-'+Date.now()+'.mp4';
+      if(app){b.disabled=true;try{await appSave(r.blob,name);$('msg').textContent='Saved in Movies/Tiny Story.';if(!$('share')){const q=document.createElement('button');q.id='share';q.textContent='Share';q.style.marginLeft='10px';q.onclick=()=>app.share();$('out').append(q)}}catch(e){$('msg').textContent='Could not save the video. Check that the phone has free space.'}b.disabled=false;return}
+      if(!framed){const a=document.createElement('a');a.href=url;a.download=name;a.click();return}
+      b.disabled=true;try{const d=await window.claude?.use('downloads');if(!d)throw{code:'unavailable'};await d.save({filename:name,data:r.blob});$('msg').textContent='Saved.'}
+      catch(e){$('msg').textContent=e.code==='declined'?'Not saved. Tap Save video to try again.':'This app cannot save the file here. Open this page in your browser and export again.'}b.disabled=false};
+  }catch(e){$('msg').textContent=e.message||'The export failed. Try again.'}
+  app?.awake(false);$('bar').hidden=true;$('bar').firstChild.style.width=0;busy=false;$('go').disabled=false};
+
+/* ---- start ---- */
+(async()=>{
+  sample();T=8;ui();last=JSON.stringify(S);
+  document.fonts.load('800 40px Rounded','aα').then(show,()=>{});
+  try{const j=await get('project');if(j){const s={...blank(),...JSON.parse(j)};for(const p of s.pics)if(!src[p.k]){const b=await get(p.k);if(b){const i=await createImageBitmap(b);src[p.k]=art(i.width,i.height,g=>g.drawImage(i,0,0))}}
+    s.pics=s.pics.filter(p=>src[p.k]);S=s;last=JSON.stringify(S);ui()}
+    const m=await get('music');if(m)await loadMusic(m)}catch{}
+})();
+}
+</script></body></html>

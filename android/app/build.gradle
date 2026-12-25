@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+// Release signing: put storeFile, storePassword, keyAlias and keyPassword in
+// android/keystore.properties. That file and the key are never committed.
+def keys = new Properties()
+def keyFile = rootProject.file('keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+
+android {
+    namespace 'io.github.antonisselinis.tinystory'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.antonisselinis.tinystory'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main { assets.srcDirs = ['../../web'] } }
+    androidResources { ignoreAssetsPattern '!*.go:!.*' }
+    signingConfigs {
+        if (keyFile.exists()) release {
+            storeFile rootProject.file(keys['storeFile'])
+            storePassword keys['storePassword']
+            keyAlias keys['keyAlias']
+            keyPassword keys['keyPassword']
+        }
+    }
+    buildTypes { release { if (keyFile.exists()) signingConfig signingConfigs.release } }
+}
